@@ -406,7 +406,28 @@ export default async (req) => {
             })()
           : [],
       ]);
-      return traJson({ ket_qua: [...tuyChon, ...daTaoKq] });
+      const ketQua = [...tuyChon, ...daTaoKq];
+      // Lịch sử đăng bài: lưu mỗi lần đăng (mới nhất trước, tối đa 1000 lần) để xem lại link đã đăng
+      try {
+        const ls = (await kho.doc("lich-su")) || [];
+        ls.unshift({
+          id: randomUUID(), luc: new Date().toISOString(), du_an: duAn,
+          tieu_de: bai.tieu_de, link_goc: bai.link_goc,
+          anh_url: /^https?:\/\//.test(bai.anh_url) ? bai.anh_url : "",
+          ket_qua: ketQua.map((x) => ({ ten: String(x.ten || ""), thanh_cong: !!x.thanh_cong, duong_dan: String(x.duong_dan || ""), loi: x.thanh_cong ? "" : String(x.loi || "").slice(0, 300) })),
+        });
+        await kho.ghi("lich-su", ls.slice(0, 1000));
+      } catch { /* không lưu được lịch sử thì vẫn trả kết quả đăng */ }
+      return traJson({ ket_qua: ketQua });
+    }
+
+    if (duong === "/lich-su" && pt === "GET") {
+      return traJson({ lich_su: (await kho.doc("lich-su")) || [] });
+    }
+    if (duong === "/lich-su-xoa" && pt === "POST") {
+      const ls = (await kho.doc("lich-su")) || [];
+      await kho.ghi("lich-su", dl.tat_ca ? [] : ls.filter((x) => x.id !== dl.id));
+      return traJson({ ok: true });
     }
 
     // Đổi "mã cho phép" (code) nền tảng trả về sau khi bấm Approve thành mã kết nối lâu dài

@@ -111,6 +111,20 @@
   .muc-than summary { cursor: pointer; font-size: 13px; color: var(--chu-phu); margin-top: 4px; }
   .muc-luoi { display: grid; grid-template-columns: 1fr 160px; gap: 12px; margin-top: 6px; }
   .xt-muc { margin-top: 12px; padding-top: 12px; }
+  #phanLichSu { margin-top: 20px; }
+  .ls-loc { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+  .ls-loc input { flex: 1; min-width: 200px; }
+  .ls-ngay { margin: 16px 0 6px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--chu-phu); }
+  .ls-muc { border: 1px solid var(--vien); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: var(--the); }
+  .ls-dau { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ls-gio { font-variant-numeric: tabular-nums; color: var(--chu-phu); font-size: 13px; }
+  .ls-ten { flex: 1; min-width: 200px; }
+  .ls-nut { display: flex; gap: 4px; }
+  .ls-kq { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13.5px; }
+  .ls-kq li { padding: 2px 0; word-break: break-all; }
+  .ls-kq li.ok { color: var(--xanh-la, #079455); }
+  .ls-kq li.ok a { color: var(--xanh); }
+  .ls-kq li.hong { color: #b42318; }
   .xt-muc .bai-dang img { display: block; max-width: 100%; }
   .xt-muc .khong-anh { padding: 14px; text-align: center; font-size: 12px; color: var(--chu-mo); }
   .muc-anh img { width: 100%; border-radius: 8px; border: 1px solid var(--vien); }
@@ -309,6 +323,19 @@
     </div>
     <div id="vungHangDoi"></div>
     <div id="bangKetQua"></div>
+  </section>
+
+  <!-- LỊCH SỬ -->
+  <section class="the" id="phanLichSu">
+    <h2 class="buoc"><span class="so">5</span>Lịch sử đăng bài</h2>
+    <div class="goi-y">Mọi lần đăng đều được lưu lại (mới nhất ở trên): bài gốc, đăng lên đâu, link bài đã đăng, lỗi nếu có.</div>
+    <div class="ls-loc">
+      <select id="lsDuAn" aria-label="Lọc theo dự án"><option value="">Tất cả dự án</option></select>
+      <select id="lsKq" aria-label="Lọc theo kết quả"><option value="">Mọi kết quả</option><option value="loi">Có nơi đăng lỗi</option><option value="ok">Đăng thành công hết</option></select>
+      <input type="text" id="lsTim" placeholder="Tìm theo tên bài / link…" autocomplete="off">
+      <button type="button" class="nut phu nho" id="lsTaiLai">Tải lại</button>
+    </div>
+    <div id="vungLichSu"><div class="trong">Đang tải lịch sử…</div></div>
   </section>
 </main>
 
@@ -755,6 +782,7 @@ async function dangHangDoi() {
       if (hd.sheet && m.dong) await ghiSheetMuc(hd, m);
     } catch (e) { m.tt = "loi"; m.loi = e.message; }
     veHangDoi();
+    taiLichSu(); // mỗi bài đăng xong hiện ngay trong Lịch sử
   }
   hd.dangChay = false;
   const ok = ds.filter((m) => m.tt === "xong").length;
@@ -1405,6 +1433,7 @@ $("#nutDang").onclick = async () => {
       anh_url: b.anh_url, anh_tai_len: b.anh_tai_len, da_tao: daTao,
     });
     veBang(kq.ket_qua);
+    taiLichSu();
   } catch (e) {
     $("#bangKetQua").innerHTML = `<div class="canh-bao" style="margin-top:16px">${esc(e.message)}</div>`;
   } finally {
@@ -1432,6 +1461,68 @@ function veBang(ds) {
     </table>`;
 }
 
+/* ---------------- Lịch sử đăng bài ---------------- */
+const lichSu = { ds: [], hien: 30, loi: "" };
+async function taiLichSu() {
+  try { lichSu.ds = (await goi("/lich-su")).lich_su || []; lichSu.loi = ""; }
+  catch (e) { lichSu.loi = e.message; }
+  const duAn = [...new Set(lichSu.ds.map((x) => x.du_an).filter(Boolean))];
+  const chon = $("#lsDuAn").value;
+  $("#lsDuAn").innerHTML = `<option value="">Tất cả dự án</option>` + duAn.map((d) => `<option${d === chon ? " selected" : ""}>${esc(d)}</option>`).join("");
+  veLichSu();
+}
+function veLichSu() {
+  const v = $("#vungLichSu");
+  if (lichSu.loi) return (v.innerHTML = `<div class="canh-bao">Không tải được lịch sử: ${esc(lichSu.loi)} — bấm “Tải lại”.</div>`);
+  const duAn = $("#lsDuAn").value, kq = $("#lsKq").value, tim = $("#lsTim").value.trim().toLowerCase();
+  const loc = lichSu.ds.filter((x) => (!duAn || x.du_an === duAn)
+    && (!kq || (kq === "loi" ? x.ket_qua.some((r) => !r.thanh_cong) : x.ket_qua.every((r) => r.thanh_cong)))
+    && (!tim || `${x.tieu_de} ${x.link_goc} ${x.ket_qua.map((r) => r.duong_dan).join(" ")}`.toLowerCase().includes(tim)));
+  if (!lichSu.ds.length) return (v.innerHTML = `<div class="trong">Chưa có bài nào được đăng (lịch sử bắt đầu ghi từ bản cập nhật này).</div>`);
+  if (!loc.length) return (v.innerHTML = `<div class="trong">Không có bài nào khớp bộ lọc.</div>`);
+  const ngay = (s) => new Date(s).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+  const gio = (s) => new Date(s).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  let truoc = "";
+  const tongOk = loc.reduce((s, x) => s + x.ket_qua.filter((r) => r.thanh_cong).length, 0);
+  const tongLoi = loc.reduce((s, x) => s + x.ket_qua.filter((r) => !r.thanh_cong).length, 0);
+  v.innerHTML = `<div class="goi-y" style="margin:8px 0">${loc.length} lần đăng · ${tongOk} nơi thành công${tongLoi ? ` · <b style="color:var(--do,#b42318)">${tongLoi} nơi lỗi</b>` : ""}</div>` +
+    loc.slice(0, lichSu.hien).map((x) => {
+      const d = ngay(x.luc), dau = d !== truoc ? `<div class="ls-ngay">${esc(d)}</div>` : "";
+      truoc = d;
+      const ok = x.ket_qua.filter((r) => r.thanh_cong && r.duong_dan);
+      return `${dau}<div class="ls-muc" data-id="${esc(x.id)}">
+        <div class="ls-dau">
+          <span class="ls-gio">${gio(x.luc)}</span>
+          ${x.du_an ? `<span class="chip">${esc(x.du_an)}</span>` : ""}
+          <b class="ls-ten">${esc(x.tieu_de)}</b>
+          <span class="ls-nut">
+            ${ok.length ? `<button type="button" class="nut chu nho" data-chep="${esc(x.id)}">Chép ${ok.length} link</button>` : ""}
+            <button type="button" class="nut chu nho" data-xoals="${esc(x.id)}" title="Xoá khỏi lịch sử (không xoá bài trên nền tảng)">Xoá</button>
+          </span>
+        </div>
+        <div class="goi-y">Bài gốc: <a href="${esc(x.link_goc)}" target="_blank" rel="noopener">${esc(x.link_goc)}</a></div>
+        <ul class="ls-kq">${x.ket_qua.map((r) => `<li class="${r.thanh_cong ? "ok" : "hong"}">${r.thanh_cong ? "✓" : "✕"} <b>${esc(r.ten)}</b> — ${r.thanh_cong
+          ? (r.duong_dan ? `<a href="${esc(r.duong_dan)}" target="_blank" rel="noopener">${esc(r.duong_dan)}</a>` : "đã đăng (nền tảng không trả link)")
+          : `<span class="loi-chi-tiet">${esc(r.loi || "lỗi không rõ")}</span>`}</li>`).join("")}</ul>
+      </div>`;
+    }).join("") +
+    (loc.length > lichSu.hien ? `<div style="text-align:center;margin-top:10px"><button type="button" class="nut phu nho" id="lsThem">Xem thêm (${loc.length - lichSu.hien} lần đăng cũ hơn)</button></div>` : "");
+  v.querySelectorAll("[data-chep]").forEach((b) => b.onclick = async () => {
+    const x = lichSu.ds.find((y) => y.id === b.dataset.chep);
+    const txt = x.ket_qua.filter((r) => r.thanh_cong && r.duong_dan).map((r) => r.duong_dan).join("\n");
+    try { await navigator.clipboard.writeText(txt); b.textContent = "Đã chép ✓"; } catch { prompt("Chép các link này:", txt); }
+  });
+  v.querySelectorAll("[data-xoals]").forEach((b) => b.onclick = async () => {
+    if (!confirm("Xoá lần đăng này khỏi lịch sử? (Bài trên các nền tảng vẫn giữ nguyên)")) return;
+    try { await goi("/lich-su-xoa", "POST", { id: b.dataset.xoals }); lichSu.ds = lichSu.ds.filter((y) => y.id !== b.dataset.xoals); veLichSu(); }
+    catch (e) { alert("Không xoá được: " + e.message); }
+  });
+  if ($("#lsThem")) $("#lsThem").onclick = () => { lichSu.hien += 30; veLichSu(); };
+}
+$("#lsDuAn").onchange = $("#lsKq").onchange = () => { lichSu.hien = 30; veLichSu(); };
+$("#lsTim").oninput = () => { lichSu.hien = 30; veLichSu(); };
+$("#lsTaiLai").onclick = () => taiLichSu();
+
 /* ---------------- Khởi động ---------------- */
 async function khoiDong() {
   try {
@@ -1447,6 +1538,7 @@ async function khoiDong() {
     $("#chipEmail").hidden = false;
     if (tt.co_du_lieu_cu) hienHopDuLieuCu();
     trangThai.ai = tt.ai; trangThai.coGemini = tt.co_gemini; trangThai.coClaude = tt.co_claude; veAI();
+    taiLichSu(); // tải độc lập — bước khác lỗi vẫn xem được lịch sử
     try { trangThai.duAn = localStorage.getItem("du_an_dang_chon") || ""; } catch {}
     await taiDuAn();
     await taiCong();
