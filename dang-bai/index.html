@@ -110,6 +110,9 @@
   .muc-tt { font-size: 13px; }
   .muc-than summary { cursor: pointer; font-size: 13px; color: var(--chu-phu); margin-top: 4px; }
   .muc-luoi { display: grid; grid-template-columns: 1fr 160px; gap: 12px; margin-top: 6px; }
+  .xt-muc { margin-top: 12px; padding-top: 12px; }
+  .xt-muc .bai-dang img { display: block; max-width: 100%; }
+  .xt-muc .khong-anh { padding: 14px; text-align: center; font-size: 12px; color: var(--chu-mo); }
   .muc-anh img { width: 100%; border-radius: 8px; border: 1px solid var(--vien); }
   .muc-anh .khong-anh { padding: 20px 6px; text-align: center; font-size: 12px; color: var(--chu-mo); background: var(--nen); border-radius: 8px; }
   .ds-dong-sheet { list-style: none; padding: 0; margin: 8px 0; max-height: 280px; overflow: auto; border: 1px solid var(--vien); border-radius: 10px; }
@@ -547,6 +550,8 @@ const khoaSua = (m) => ["dang", "xong", "loi", "bo_qua"].includes(m.tt);
 function veHangDoi() {
   const hd = trangThai.hangDoi;
   if (!hd) return ($("#vungHangDoi").innerHTML = "");
+  // khung "3. Xem trước" đang trống → chỉ chỗ xem trước của đăng hàng loạt
+  if (!trangThai.bai) $("#vungSua").innerHTML = `<div class="trong">Đang soạn ${hd.ds.length} bài để đăng hàng loạt — xem trước từng bài ở khung bên dưới nút “Đăng bài”: bấm “Xem trước &amp; sửa” ở mỗi bài.</div>`;
   const loai = hd.loai;
   const dangSoan = hd.ds.some((m) => m.tt === "cho_soan" || m.tt === "soan");
   const chon = hd.ds.filter((m) => m.tt === "san_sang" && m.chon);
@@ -599,6 +604,15 @@ function veHangDoi() {
               <div class="muc-anh">${m.bai.anh_url ? `<img src="${esc(m.bai.anh_url)}" alt="" referrerpolicy="no-referrer">` : '<div class="khong-anh">Không có ảnh</div>'}
                 <a href="${esc(m.bai.link_goc)}" target="_blank" rel="noopener" class="goi-y">Bài gốc ↗</a></div>
             </div>
+            <div class="xem-truoc xt-muc">
+              <h3>Bài đăng sẽ trông như thế này (${TEN_LOAI[loai].toLowerCase()})</h3>
+              <div class="bai-dang">
+                <div class="tac-gia"><span></span>Trang của bạn</div>
+                <div class="noi-dung" data-xt="${i}"></div>
+                ${m.bai.anh_url ? `<img src="${esc(m.bai.anh_url)}" alt="Ảnh bài đăng" referrerpolicy="no-referrer">` : '<div class="khong-anh">Bài này không có ảnh</div>'}
+              </div>
+              <div class="goi-y">Tiêu đề gửi kèm (cho nền tảng có ô tiêu đề riêng): <b data-xttd="${i}"></b></div>
+            </div>
           </details>` : ""}
         </div>`;
       }).join("")}
@@ -637,12 +651,27 @@ function veHangDoi() {
     d.ontoggle = () => { d.open ? hd.mo.add(i) : hd.mo.delete(i); };
   });
 }
+// Khung "bài đăng sẽ trông như thế này" của 1 bài trong danh sách đăng hàng loạt — vẽ lại mỗi khi sửa chữ
+function veXtMuc(i) {
+  const hd = trangThai.hangDoi, m = hd && hd.ds[i];
+  const o = document.querySelector(`[data-xt="${i}"]`);
+  if (!o || !m || !m.bai) return;
+  const cuoi = String(m.bai.dong_cuoi || "");
+  const link = m.bai.link_goc || "";
+  const truoc = `${thanMuc(m, hd.loai)}\n\n`;
+  o.innerHTML = esc(truoc) + (link && cuoi.endsWith(link)
+    ? esc(cuoi.slice(0, cuoi.length - link.length)) + `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`
+    : esc(cuoi));
+  const td = document.querySelector(`[data-xttd="${i}"]`);
+  if (td) td.textContent = gon(m.bai.tieu_de);
+}
 function demMuc(i) {
   const hd = trangThai.hangDoi, m = hd.ds[i], d = document.querySelector(`[data-dem="${i}"]`);
   if (!d || !m.bai) return;
   const n = doDai(`${thanMuc(m, hd.loai)}\n\n${m.bai.dong_cuoi}`), gh = m.bai.gioi_han_bai[hd.loai];
   d.textContent = `${n}/${gh}`;
   d.classList.toggle("qua", n > gh);
+  veXtMuc(i);
   const nut = $("#nutBatDauLoat");
   if (nut && hd.pha === "xem") {
     const chon = hd.ds.filter((x) => x.tt === "san_sang" && x.chon);
