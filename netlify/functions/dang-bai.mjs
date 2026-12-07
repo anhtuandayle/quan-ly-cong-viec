@@ -385,7 +385,8 @@ export default async (req) => {
         bai[`bai_${l}`] = ghepBai(catTheoCau(t, nganSach(l, bai.link_goc)), bai.link_goc);
       }
       const duAn = chuanHoa(dl.du_an || "");
-      const dangBat = ((await kho.doc("ket-noi")) || []).filter((kn) => kn.bat && (!duAn || (kn.du_an || "") === duAn));
+      // bo_a: lượt này chỉ đăng nền tảng "đã tạo" (trình duyệt tách từng nền tảng 1 lượt để không quá 60 giây)
+      const dangBat = dl.bo_a ? [] : ((await kho.doc("ket-noi")) || []).filter((kn) => kn.bat && (!duAn || (kn.du_an || "") === duAn));
       const daTao = Array.isArray(dl.da_tao) ? dl.da_tao.map(String).slice(0, 50) : [];
       if (!dangBat.length && !daTao.length) return loi(`Chưa bật nền tảng nào để đăng${duAn ? ` trong dự án “${duAn}”` : ""}.`);
       const [tuyChon, daTaoKq] = await Promise.all([

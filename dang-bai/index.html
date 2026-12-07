@@ -772,12 +772,20 @@ async function dangHangDoi() {
     m.tt = "dang"; veHangDoi();
     try {
       const b = m.bai;
-      const kq = await goi("/dang-bai", "POST", {
+      const goc = {
         tieu_de: gon(b.tieu_de), tom_tat: gon(b.tom_tat), link_goc: b.link_goc, anh_url: b.anh_url,
         loai_bai: hd.loai, than_bai: thanMuc(m, hd.loai), than_ngan: thanMuc(m, "ngan"), than_dai: thanMuc(m, "dai"),
-        du_an: trangThai.duAn, da_tao: daTao,
-      });
-      m.ket_qua = kq.ket_qua;
+        du_an: trangThai.duAn,
+      };
+      // Tách mỗi nền tảng "đã tạo" thành 1 lượt riêng → mỗi lượt ngắn, không bị Netlify cắt ở 60 giây
+      const ketQua = [];
+      const luot = [{ ...goc, da_tao: [] }, ...daTao.map((x) => ({ ...goc, da_tao: [x], bo_a: true }))];
+      for (const than of luot) {
+        try { const kq = await goi("/dang-bai", "POST", than); ketQua.push(...(kq.ket_qua || [])); }
+        catch (e) { if (than.bo_a || !/Chưa bật nền tảng/.test(e.message)) ketQua.push({ ten: than.bo_a ? `${than.da_tao[0]} (đã tạo)` : "Nền tảng tuỳ chọn", thanh_cong: false, loi: e.message }); }
+      }
+      if (!ketQua.some((x) => x.thanh_cong)) throw new Error(ketQua.map((x) => `${x.ten}: ${x.loi}`).join(" · ") || "Không đăng được nơi nào");
+      m.ket_qua = ketQua;
       m.tt = "xong";
       if (hd.sheet && m.dong) await ghiSheetMuc(hd, m);
     } catch (e) { m.tt = "loi"; m.loi = e.message; }
