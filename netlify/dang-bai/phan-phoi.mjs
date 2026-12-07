@@ -121,7 +121,7 @@ function rutThongBaoLoi(phanHoi, duongLoi) {
 
 // Bản HTML của bài (cho WordPress, Blogger…): ảnh ở đầu, mỗi đoạn 1 thẻ <p>, link gốc bấm được
 function noiDungHtml(noiDung, link, anhUrl, tieuDe, rongAnh = 800) {
-  const phan = anhUrl ? [`<p><img src="${escHtml(anhUrl)}" width="${rongAnh}" alt="${escHtml(tieuDe)}"></p>`] : [];
+  const phan = anhUrl ? [`<p><img src="${escHtml(anhUrl)}" width="${rongAnh}" style="width:${rongAnh}px;max-width:100%;height:auto;display:block;margin:0 auto" alt="${escHtml(tieuDe)}"></p>`] : [];
   const dl = escHtml(link);
   for (const doan of noiDung.split("\n\n")) {
     const d = escHtml(doan).replace(/\n/g, "<br>");
